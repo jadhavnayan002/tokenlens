@@ -1,0 +1,733 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>TokenLens — LLM API Cost, Token Counter & RAG Savings Estimator</title>
+    <style>
+        :root {
+            --bg: #0b1120;
+            --card: #131c31;
+            --card-inner: #0b1120;
+            --border: #26334d;
+            --text: #f8fafc;
+            --muted: #94a3b8;
+            --accent: #38bdf8;
+            --accent-hover: #0ea5e9;
+            --green: #22c55e;
+            --amber: #f59e0b;
+        }
+
+        * {
+            box-sizing: border-box;
+            font-family: system-ui, -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif;
+        }
+
+        body {
+            margin: 0;
+            background: var(--bg);
+            color: var(--text);
+            padding: 24px 16px;
+            line-height: 1.5;
+        }
+
+        .container {
+            max-width: 1120px;
+            margin: 0 auto;
+        }
+
+        /* Header */
+        header {
+            display: flex;
+            justify-content: space-between;
+            align-items: flex-start;
+            flex-wrap: wrap;
+            gap: 16px;
+            margin-bottom: 22px;
+        }
+
+        h1 {
+            margin: 0;
+            font-size: 1.65rem;
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            flex-wrap: wrap;
+        }
+
+        .badge {
+            background: rgba(56, 189, 248, 0.14);
+            color: var(--accent);
+            padding: 4px 10px;
+            border-radius: 999px;
+            font-size: 0.78rem;
+            font-weight: 600;
+            border: 1px solid rgba(56, 189, 248, 0.3);
+        }
+
+        .sub {
+            color: var(--muted);
+            margin: 6px 0 0;
+            font-size: 0.94rem;
+        }
+
+        .actions {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            align-items: center;
+        }
+
+        /* Buttons & Controls */
+        button {
+            background: var(--card);
+            color: var(--text);
+            border: 1px solid var(--border);
+            padding: 8px 14px;
+            border-radius: 8px;
+            cursor: pointer;
+            font-weight: 600;
+            font-size: 0.85rem;
+            transition: 0.15s ease;
+        }
+
+        button:hover {
+            border-color: var(--accent);
+        }
+
+        button.primary {
+            background: var(--accent);
+            color: #0b1120;
+            border: none;
+        }
+
+        button.primary:hover {
+            background: var(--accent-hover);
+        }
+
+        button.active-pill {
+            background: rgba(56, 189, 248, 0.18);
+            border-color: var(--accent);
+            color: var(--accent);
+        }
+
+        .presets {
+            display: flex;
+            gap: 8px;
+            flex-wrap: wrap;
+            margin-bottom: 20px;
+            align-items: center;
+        }
+
+        .presets span {
+            font-size: 0.82rem;
+            color: var(--muted);
+            margin-right: 4px;
+        }
+
+        /* Main Grid */
+        .grid {
+            display: grid;
+            grid-template-columns: 1fr 1.45fr;
+            gap: 20px;
+            align-items: start;
+        }
+
+        @media (max-width: 880px) {
+            .grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .card {
+            background: var(--card);
+            border: 1px solid var(--border);
+            border-radius: 14px;
+            padding: 20px;
+            margin-bottom: 20px;
+        }
+
+        .card h3 {
+            margin: 0 0 16px;
+            font-size: 1.05rem;
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+        }
+
+        .control {
+            margin-bottom: 18px;
+        }
+
+        .control:last-child {
+            margin-bottom: 0;
+        }
+
+        .control label {
+            display: flex;
+            justify-content: space-between;
+            font-size: 0.88rem;
+            margin-bottom: 6px;
+            color: var(--muted);
+        }
+
+        .control label span {
+            color: var(--text);
+            font-weight: 700;
+        }
+
+        input[type="range"] {
+            width: 100%;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        /* Toggle Switch */
+        .toggle-row {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            padding: 10px 12px;
+            background: var(--card-inner);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            margin-bottom: 14px;
+        }
+
+        .toggle-row span {
+            font-size: 0.9rem;
+            font-weight: 600;
+        }
+
+        input[type="checkbox"] {
+            width: 18px;
+            height: 18px;
+            accent-color: var(--accent);
+            cursor: pointer;
+        }
+
+        /* Token Counter Box */
+        textarea {
+            width: 100%;
+            min-height: 92px;
+            background: var(--card-inner);
+            color: var(--text);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 10px 12px;
+            font-size: 0.86rem;
+            resize: vertical;
+            margin-bottom: 10px;
+        }
+
+        textarea:focus {
+            outline: none;
+            border-color: var(--accent);
+        }
+
+        .token-meta {
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 8px;
+            font-size: 0.82rem;
+            color: var(--muted);
+        }
+
+        .token-meta strong {
+            color: var(--accent);
+        }
+
+        /* KPIs */
+        .kpis {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 12px;
+            margin-bottom: 20px;
+        }
+
+        @media (max-width: 540px) {
+            .kpis {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .kpi {
+            background: var(--card-inner);
+            padding: 14px;
+            border-radius: 10px;
+            border: 1px solid var(--border);
+        }
+
+        .kpi small {
+            color: var(--muted);
+            display: block;
+            font-size: 0.78rem;
+            margin-bottom: 4px;
+        }
+
+        .kpi strong {
+            font-size: 1.25rem;
+            color: var(--accent);
+        }
+
+        .kpi.savings strong {
+            color: var(--green);
+        }
+
+        /* Table */
+        .table-wrap {
+            overflow-x: auto;
+        }
+
+        table {
+            width: 100%;
+            border-collapse: collapse;
+            font-size: 0.88rem;
+            min-width: 480px;
+        }
+
+        th,
+        td {
+            text-align: left;
+            padding: 11px 8px;
+            border-bottom: 1px solid var(--border);
+        }
+
+        th {
+            color: var(--muted);
+            font-weight: 600;
+            font-size: 0.8rem;
+            text-transform: uppercase;
+            letter-spacing: 0.03em;
+        }
+
+        .tier-sub {
+            display: block;
+            font-size: 0.76rem;
+            color: var(--muted);
+            font-weight: 400;
+        }
+
+        .bar-wrap {
+            background: var(--card-inner);
+            height: 7px;
+            border-radius: 4px;
+            overflow: hidden;
+            margin-top: 6px;
+        }
+
+        .bar {
+            height: 100%;
+            background: var(--accent);
+            transition: width 0.2s ease;
+        }
+
+        /* RAG Breakdown Box */
+        .rag-box {
+            background: var(--card-inner);
+            border: 1px solid var(--border);
+            border-radius: 10px;
+            padding: 14px;
+            margin-top: 16px;
+            display: none;
+        }
+
+        .rag-box.visible {
+            display: block;
+        }
+
+        .rag-grid {
+            display: grid;
+            grid-template-columns: repeat(3, 1fr);
+            gap: 10px;
+            margin-top: 10px;
+        }
+
+        @media (max-width: 540px) {
+            .rag-grid {
+                grid-template-columns: 1fr;
+            }
+        }
+
+        .rag-stat small {
+            color: var(--muted);
+            display: block;
+            font-size: 0.76rem;
+        }
+
+        .rag-stat strong {
+            color: var(--amber);
+            font-size: 1rem;
+        }
+
+        /* Footer */
+        footer {
+            margin-top: 28px;
+            padding-top: 18px;
+            border-top: 1px solid var(--border);
+            display: flex;
+            justify-content: space-between;
+            align-items: center;
+            flex-wrap: wrap;
+            gap: 12px;
+            color: var(--muted);
+            font-size: 0.84rem;
+        }
+
+        footer a {
+            color: var(--accent);
+            text-decoration: none;
+            font-weight: 600;
+        }
+
+        footer a:hover {
+            text-decoration: underline;
+        }
+
+        .toast {
+            position: fixed;
+            bottom: 20px;
+            right: 20px;
+            background: var(--green);
+            color: #0b1120;
+            padding: 10px 16px;
+            border-radius: 8px;
+            font-weight: 700;
+            font-size: 0.85rem;
+            opacity: 0;
+            pointer-events: none;
+            transition: opacity 0.2s ease;
+        }
+
+        .toast.show {
+            opacity: 1;
+        }
+    </style>
+</head>
+
+<body>
+    <div class="container">
+        <header>
+            <div>
+                <h1>TokenLens <span class="badge">2026 LLM & RAG Cost Estimator</span></h1>
+                <p class="sub">Simulate API token spend, prompt caching discounts, and vector database overhead before
+                    going to production.</p>
+            </div>
+            <div class="actions">
+                <button id="currBtn" onclick="toggleCurrency()">Currency: USD ($)</button>
+                <button onclick="copyShareLink()">Copy Share Link</button>
+                <button class="primary" onclick="exportCSV()">Export CSV</button>
+            </div>
+        </header>
+
+        <div class="presets">
+            <span>Quick Scenarios:</span>
+            <button onclick="applyPreset(500, 1200, 350, 40, false, 0)">Support Chatbot</button>
+            <button onclick="applyPreset(1500, 6500, 600, 75, true, 2500)">Enterprise PDF RAG</button>
+            <button onclick="applyPreset(8000, 2500, 800, 50, true, 10000)">High-Volume AI Agent</button>
+            <button onclick="applyPreset(250, 14000, 1200, 80, true, 15000)">Legal / Medical Analyzer</button>
+        </div>
+
+        <div class="grid">
+            <!-- Left Column -->
+            <div>
+                <div class="card">
+                    <h3>1. Workload & Caching</h3>
+                    <div class="control">
+                        <label>Daily API Requests <span id="reqVal">1,500</span></label>
+                        <input type="range" id="requests" min="100" max="50000" step="100" value="1500"
+                            oninput="calculate()" />
+                    </div>
+                    <div class="control">
+                        <label>Avg Input Tokens / Request <span id="inVal">4,000</span></label>
+                        <input type="range" id="inputTokens" min="200" max="32000" step="200" value="4000"
+                            oninput="calculate()" />
+                    </div>
+                    <div class="control">
+                        <label>Avg Output Tokens / Request <span id="outVal">500</span></label>
+                        <input type="range" id="outputTokens" min="50" max="4000" step="50" value="500"
+                            oninput="calculate()" />
+                    </div>
+                    <div class="control">
+                        <label>Prompt Cache Hit Rate <span id="cacheVal">60%</span></label>
+                        <input type="range" id="cacheRate" min="0" max="95" step="5" value="60" oninput="calculate()" />
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>2. RAG Knowledge Base</h3>
+                    <div class="toggle-row">
+                        <span>Include Vector DB & Embeddings</span>
+                        <input type="checkbox" id="ragEnabled" onchange="calculate()" />
+                    </div>
+                    <div id="ragControls" style="opacity: 0.45; pointer-events: none; transition: 0.2s;">
+                        <div class="control">
+                            <label>Indexed Pages / Chunks <span id="docVal">2,500</span></label>
+                            <input type="range" id="docPages" min="500" max="100000" step="500" value="2500"
+                                oninput="calculate()" />
+                        </div>
+                        <div class="control">
+                            <label>Monthly Re-Index Rate <span id="reindexVal">20%</span></label>
+                            <input type="range" id="reindexRate" min="5" max="100" step="5" value="20"
+                                oninput="calculate()" />
+                        </div>
+                    </div>
+                </div>
+
+                <div class="card">
+                    <h3>3. Live Prompt Token Estimator</h3>
+                    <textarea id="samplePrompt"
+                        placeholder="Paste a system prompt or sample document text here to estimate its exact token count..."
+                        oninput="countSampleTokens()"></textarea>
+                    <div class="token-meta">
+                        <span>Words: <strong id="wordCount">0</strong> | Est. Tokens: <strong
+                                id="estTokens">0</strong></span>
+                        <button onclick="applySampleTokens()">Use as Input Tokens</button>
+                    </div>
+                </div>
+            </div>
+
+            <!-- Right Column -->
+            <div class="card">
+                <h3>Estimated Monthly Production Spend</h3>
+                <div class="kpis">
+                    <div class="kpi"><small>Monthly Requests</small><strong id="kpiReqs">45,000</strong></div>
+                    <div class="kpi"><small>Total Monthly Tokens</small><strong id="kpiTokens">202.5M</strong></div>
+                    <div class="kpi savings"><small>Cache Savings (Reasoning Tier)</small><strong
+                            id="kpiSavings">$0</strong></div>
+                </div>
+
+                <div class="table-wrap">
+                    <table>
+                        <thead>
+                            <tr>
+                                <th>Model Tier</th>
+                                <th>Input / 1M</th>
+                                <th>Output / 1M</th>
+                                <th>Monthly Total</th>
+                            </tr>
+                        </thead>
+                        <tbody id="modelRows"></tbody>
+                    </table>
+                </div>
+
+                <div id="ragBreakdown" class="rag-box">
+                    <strong style="font-size: 0.9rem;">Included RAG Infrastructure Estimate (Monthly)</strong>
+                    <div class="rag-grid">
+                        <div class="rag-stat"><small>Initial + Monthly Embedding</small><strong
+                                id="ragEmbedCost">$0.00</strong></div>
+                        <div class="rag-stat"><small>Managed Vector Storage</small><strong
+                                id="ragStorageCost">$0.00</strong></div>
+                        <div class="rag-stat"><small>Total RAG Add-On</small><strong id="ragTotalCost">$0.00</strong>
+                        </div>
+                    </div>
+                </div>
+            </div>
+        </div>
+
+        <footer>
+            <div>Built by <strong>Sharad Kahale</strong> — AI Systems, RAG Pipelines & Full-Stack Engineering</div>
+            <div>Need a custom RAG or AI workflow built? <a
+                    href="mailto:jadhavnayan002@gmail.com?subject=Custom%20AI%20/%20RAG%20Project%20Inquiry">Request
+                    an Architecture Audit →</a></div>
+        </footer>
+    </div>
+
+    <div id="toast" class="toast">Link copied to clipboard!</div>
+
+    <script>
+        const USD_TO_INR = 92.4;
+        let currency = "USD";
+
+        const models = [
+            { name: "Ultra-Fast / Flash Tier", sub: "High-volume routing, extraction & chat", inRate: 0.15, outRate: 0.60, cacheDiscount: 0.75 },
+            { name: "Balanced Production Tier", sub: "General RAG, summaries & tool calling", inRate: 1.25, outRate: 5.00, cacheDiscount: 0.75 },
+            { name: "Mid-High Reasoning Tier", sub: "Complex multi-step agents & coding", inRate: 3.00, outRate: 15.00, cacheDiscount: 0.80 },
+            { name: "Flagship Frontier Tier", sub: "Deep legal/medical synthesis & edge cases", inRate: 10.00, outRate: 30.00, cacheDiscount: 0.75 }
+        ];
+
+        let latestResults = [];
+        let latestRagAddon = 0;
+
+        function fmtMoney(usdAmount, decimals = 2) {
+            if (currency === "INR") {
+                const inr = usdAmount * USD_TO_INR;
+                return "₹" + inr.toLocaleString("en-IN", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+            }
+            return "$" + usdAmount.toLocaleString("en-US", { minimumFractionDigits: decimals, maximumFractionDigits: decimals });
+        }
+
+        function toggleCurrency() {
+            currency = currency === "USD" ? "INR" : "USD";
+            document.getElementById("currBtn").textContent = currency === "USD" ? "Currency: USD ($)" : "Currency: INR (₹)";
+            calculate();
+        }
+
+        function countSampleTokens() {
+            const text = document.getElementById("samplePrompt").value.trim();
+            const words = text ? text.split(/\s+/).length : 0;
+            const tokens = text ? Math.ceil(text.length / 4) : 0;
+            document.getElementById("wordCount").textContent = words.toLocaleString();
+            document.getElementById("estTokens").textContent = tokens.toLocaleString();
+            return tokens;
+        }
+
+        function applySampleTokens() {
+            const tokens = countSampleTokens();
+            if (tokens < 200) {
+                showToast("Paste at least ~200 tokens (800 characters) first.");
+                return;
+            }
+            const clamped = Math.min(32000, Math.round(tokens / 200) * 200);
+            document.getElementById("inputTokens").value = clamped;
+            calculate();
+            showToast("Updated Input Tokens to " + clamped.toLocaleString());
+        }
+
+        function applyPreset(reqs, inp, out, cache, rag, pages) {
+            document.getElementById("requests").value = reqs;
+            document.getElementById("inputTokens").value = inp;
+            document.getElementById("outputTokens").value = out;
+            document.getElementById("cacheRate").value = cache;
+            document.getElementById("ragEnabled").checked = rag;
+            if (pages > 0) document.getElementById("docPages").value = pages;
+            calculate();
+        }
+
+        function calculate() {
+            const reqs = +document.getElementById("requests").value;
+            const inp = +document.getElementById("inputTokens").value;
+            const out = +document.getElementById("outputTokens").value;
+            const cache = +document.getElementById("cacheRate").value / 100;
+            const ragOn = document.getElementById("ragEnabled").checked;
+            const docPages = +document.getElementById("docPages").value;
+            const reindex = +document.getElementById("reindexRate").value / 100;
+
+            document.getElementById("reqVal").textContent = reqs.toLocaleString();
+            document.getElementById("inVal").textContent = inp.toLocaleString();
+            document.getElementById("outVal").textContent = out.toLocaleString();
+            document.getElementById("cacheVal").textContent = Math.round(cache * 100) + "%";
+            document.getElementById("docVal").textContent = docPages.toLocaleString();
+            document.getElementById("reindexVal").textContent = Math.round(reindex * 100) + "%";
+
+            const ragControls = document.getElementById("ragControls");
+            ragControls.style.opacity = ragOn ? "1" : "0.45";
+            ragControls.style.pointerEvents = ragOn ? "auto" : "none";
+
+            // RAG calculation (~750 tokens per page/chunk, $0.10/1M embedding tokens, vector DB storage tier)
+            let embedUsd = 0;
+            let storageUsd = 0;
+            if (ragOn) {
+                const monthlyEmbeddedTokens = docPages * 750 * reindex;
+                embedUsd = (monthlyEmbeddedTokens / 1e6) * 0.10;
+                storageUsd = docPages <= 5000 ? 0 : Math.ceil((docPages - 5000) / 10000) * 15;
+            }
+            latestRagAddon = embedUsd + storageUsd;
+
+            const ragBox = document.getElementById("ragBreakdown");
+            if (ragOn) {
+                ragBox.classList.add("visible");
+                document.getElementById("ragEmbedCost").textContent = fmtMoney(embedUsd);
+                document.getElementById("ragStorageCost").textContent = storageUsd === 0 ? "Free Tier" : fmtMoney(storageUsd);
+                document.getElementById("ragTotalCost").textContent = fmtMoney(latestRagAddon);
+            } else {
+                ragBox.classList.remove("visible");
+            }
+
+            const monthlyReqs = reqs * 30;
+            const totalIn = monthlyReqs * inp;
+            const totalOut = monthlyReqs * out;
+
+            document.getElementById("kpiReqs").textContent = monthlyReqs.toLocaleString();
+            document.getElementById("kpiTokens").textContent = ((totalIn + totalOut) / 1e6).toFixed(1) + "M";
+
+            latestResults = models.map(m => {
+                const uncachedCost = (totalIn / 1e6) * m.inRate + (totalOut / 1e6) * m.outRate;
+                const effectiveInRate = m.inRate * (1 - cache * m.cacheDiscount);
+                const llmCost = (totalIn / 1e6) * effectiveInRate + (totalOut / 1e6) * m.outRate;
+                const totalCost = llmCost + latestRagAddon;
+                return { ...m, totalCost, saved: uncachedCost - llmCost };
+            });
+
+            const maxCost = Math.max(...latestResults.map(r => r.totalCost), 1);
+            document.getElementById("kpiSavings").textContent = fmtMoney(latestResults[2].saved) + "/mo";
+
+            const tbody = document.getElementById("modelRows");
+            tbody.innerHTML = latestResults.map(r => `
+        <tr>
+          <td>
+            <strong>${r.name}</strong>
+            <span class="tier-sub">${r.sub}</span>
+            <div class="bar-wrap"><div class="bar" style="width:${Math.max(4, (r.totalCost / maxCost) * 100)}%"></div></div>
+          </td>
+          <td>${fmtMoney(r.inRate)}</td>
+          <td>${fmtMoney(r.outRate)}</td>
+          <td><strong>${fmtMoney(r.totalCost)}</strong></td>
+        </tr>
+      `).join("");
+        }
+
+        function copyShareLink() {
+            const params = new URLSearchParams({
+                r: document.getElementById("requests").value,
+                i: document.getElementById("inputTokens").value,
+                o: document.getElementById("outputTokens").value,
+                c: document.getElementById("cacheRate").value,
+                rag: document.getElementById("ragEnabled").checked ? "1" : "0",
+                p: document.getElementById("docPages").value,
+                cur: currency
+            });
+            const url = window.location.origin + window.location.pathname + "?" + params.toString();
+            navigator.clipboard.writeText(url);
+            showToast("Shareable estimate link copied!");
+        }
+
+        function loadFromUrl() {
+            const params = new URLSearchParams(window.location.search);
+            if (params.has("r")) document.getElementById("requests").value = params.get("r");
+            if (params.has("i")) document.getElementById("inputTokens").value = params.get("i");
+            if (params.has("o")) document.getElementById("outputTokens").value = params.get("o");
+            if (params.has("c")) document.getElementById("cacheRate").value = params.get("c");
+            if (params.has("rag")) document.getElementById("ragEnabled").checked = params.get("rag") === "1";
+            if (params.has("p")) document.getElementById("docPages").value = params.get("p");
+            if (params.get("cur") === "INR") {
+                currency = "INR";
+                document.getElementById("currBtn").textContent = "Currency: INR (₹)";
+            }
+        }
+
+        function exportCSV() {
+            const rows = [["Model Tier", "Input/1M (" + currency + ")", "Output/1M (" + currency + ")", "Monthly Total (" + currency + ")", "Cache Savings (" + currency + ")"]];
+            const mult = currency === "INR" ? USD_TO_INR : 1;
+            latestResults.forEach(r => rows.push([
+                r.name,
+                (r.inRate * mult).toFixed(2),
+                (r.outRate * mult).toFixed(2),
+                (r.totalCost * mult).toFixed(2),
+                (r.saved * mult).toFixed(2)
+            ]));
+            const csv = "data:text/csv;charset=utf-8," + rows.map(e => e.join(",")).join("\n");
+            const link = document.createElement("a");
+            link.setAttribute("href", encodeURI(csv));
+            link.setAttribute("download", "tokenlens-cost-estimate.csv");
+            document.body.appendChild(link);
+            link.click();
+            document.body.removeChild(link);
+        }
+
+        function showToast(msg) {
+            const t = document.getElementById("toast");
+            t.textContent = msg;
+            t.classList.add("show");
+            setTimeout(() => t.classList.remove("show"), 2400);
+        }
+
+        loadFromUrl();
+        calculate();
+    </script>
+</body>
+
+</html>
